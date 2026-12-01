@@ -1,0 +1,307 @@
+#package(s)
+library(tidyverse)
+library(skimr)
+#install.packages("janitor")
+library(janitor)
+library(ggcorrplot)
+library(moderndive)
+library(car)
+#install.packages("DataExplorer")
+library(DataExplorer)
+library(tidytext)
+library(textdata)
+library(SnowballC)
+library(BSDA)
+library(nycflights13)
+library(sqldf)
+library(RSQLite)
+```
+
+
+#Problem 1: Multiple Linear Regression
+```{r}
+#Question 1
+life_expectancy.data <- read_csv("/Users/nicolesandoval/Desktop/life_expectancy.csv")
+head(life_expectancy.data)
+glimpse(life_expectancy.data)
+#The data set has 2,938 observations and 22 variables.  
+
+#Question 2
+life_expectancy.data$Country <- factor(life_expectancy.data$Country)
+life_expectancy.data$Status <- factor(life_expectancy.data$Status)
+
+#Question 3
+life_expectancy.data %>% 
+  skim_without_charts()
+#Population has the most missing observations. In all, it is missing 652. 
+
+#Question 4
+life_expectancy.data <- na.omit(life_expectancy.data)
+glimpse(life_expectancy.data)
+#The cleaned data set still has 22 variables, however, now it only has 1,649 observations. 
+
+#Question 5
+life_expectancy.data <- clean_names(life_expectancy.data)
+life_expectancy.data
+
+#Question 6 
+life_expectancy_sub <- life_expectancy.data %>%
+  select(life_expectancy, adult_mortality,schooling, gdp,percentage_expenditure)
+
+#Question 7
+correlation_matrix<- life_expectancy_sub %>%
+  select(where(is.numeric)) %>%
+           cor(use="pairwise.complete.obs")
+
+ggcorrplot(correlation_matrix, lab=T,type= "upper",lab_size=5, title="Correlation Matrix")
+
+#GDP and percentage_expenditure have the highest positive correlation. 
+
+#Question 8
+life_expectancy_sub %>%
+  plot_histogram()
+
+#The histogram for adult_mortality is right skewed.
+#The histogram for gdp is right skewed.
+#The histogram for life_expectancy appears to be normally distributed.
+#The histogram for percentage_expenditure appears to be right skewed.
+#The histogram for schooling appears to be normally distributed. 
+
+#Question 9
+life_expectancy_sub_regression <- lm(life_expectancy ~ adult_mortality+schooling+ gdp+percentage_expenditure, data= life_expectancy_sub)
+get_regression_table(life_expectancy_sub_regression)
+
+#At a 5% level of significance, adult_mortality and schooling are significant predictors of life_expectancy. 
+
+#Question 10
+vif(life_expectancy_sub_regression)
+#Both gdp and percentage_expenditure have a high VIF value that is above 10. This is a reason to be concerned as this indicates a high level of multicollinearity.
+
+#Question 11
+life_expectancy_regression_2 <- lm(life_expectancy ~ adult_mortality+schooling+ gdp, data= life_expectancy_sub)
+get_regression_table(life_expectancy_regression_2)
+summary(life_expectancy_regression_2)
+#adult_mortality, schooling, and gdp are all significant predictors of life expectancy. 
+
+#Question 12
+vif(life_expectancy_regression_2)
+#The values no longer show a high level of multicollinearity. There is no reason to be concerned as none of the predictors are substantially correlated. 
+
+#Question 13
+#Model 1
+# R-squared 
+summary(life_expectancy_sub_regression)$r.squared
+# Adjusted R-squared
+summary(life_expectancy_sub_regression)$adj.r.squared
+
+
+#Model 2
+# R-squared 
+summary(life_expectancy_regression_2)$r.squared
+# Adjusted R-squared
+summary(life_expectancy_regression_2)$adj.r.squared
+
+
+#Question 14
+#According to the R^2 adjusted statistic that penalizes for additional predictors, both models explain the variability in the response variable nearly to the same degree. The second model is barely better than the first model. 
+
+```
+
+#Problem 2: Sentiment Analysis
+```{r}
+#Question 1
+resume.data <- read_csv("/Users/nicolesandoval/Desktop/resume.csv")
+head(resume.data)
+glimpse(resume.data)
+#The data set has 4 variables and 2,484 observations. 
+
+#Question 2
+unique(resume.data$Category)
+
+resume.data %>%
+  count(resume.data$Category)
+#There are a total of 24 different job categories.
+
+#Question 3
+resume.data <- resume.data %>%
+  filter(Category == "INFORMATION-TECHNOLOGY")
+
+#Question 4
+resume.data_df <- tibble(id=1:nrow(resume.data), text= resume.data$Resume_str)
+resume.data_df
+
+resume.data_df <- resume.data_df %>%
+  unnest_tokens(word,text)
+
+resume.data_df
+
+#Question 5
+data(stop_words)
+
+resume.data_df <- resume.data_df %>%
+  anti_join(stop_words, by="word")
+
+resume.data_df
+
+#Question 6
+get_sentiments("bing")
+
+resume.data.bing <- resume.data_df %>%
+  inner_join(get_sentiments("bing")) 
+
+resume.data.bing
+
+resume.data.bing %>%
+  filter(sentiment== "positive") %>%
+  count(word,sentiment,sort=T) %>% 
+    slice_max(n, n=10) %>%
+  mutate(word=reorder(word,n)) %>%
+  ggplot(aes(x=n, y=word)) +
+  geom_col() +
+  labs(
+    title= "Top 10 Positive Words",
+    x= "Count",
+    y= NULL
+  ) +
+  geom_col(fill="blue")
+    
+#Question 7
+resume_stem <- mutate(resume.data_df,
+                      word.stem= wordStem(word, language="en"))
+
+bing_stem <- get_sentiments("bing") %>%
+  mutate(word.stem= wordStem(word, language="en")) %>%
+  distinct(word.stem, sentiment) 
+
+resume.freq.stem <- resume_stem %>% 
+  inner_join(bing_stem, by = "word.stem") 
+
+resume.freq.stem
+
+#Question 8
+resume.freq.stem %>%
+  filter(sentiment== "positive") %>%
+  count(word,sentiment,sort=T) %>% 
+    slice_max(n, n=10) %>%
+  mutate(word=reorder(word,n)) %>%
+  ggplot(aes(x=n, y=word)) +
+  geom_col() +
+  labs(
+    title= "Top 10 Positive Stem Words",
+    x= "Count",
+    y= NULL
+  ) +
+  geom_col(fill="darkgreen")
+```
+
+#Problem 3: Hypothesis Testing
+```{r}
+#A: One-Sample Proportion Test
+
+#Part 1
+binom.test(x=48, n=100, p= 0.65, alternative ="less")
+
+#Part 2
+# H₀: p = 0.65
+# Hₐ: p < 0.65
+
+#Part 3
+#The p-value is 0.0003616.
+
+#Part 4
+#Since the p-value is smaller than 0.05, then, we reject the null hypothesis and conclude that there is sufficient evidence to support that less than 65% of students own a bicycle. 
+
+
+#B: Two-Sample Proportion Test
+female.x1 = 24
+female.n1= 45
+
+male.x2= 26
+male.n2= 55
+
+p1= female.x1/female.n1
+p1
+
+p2=male.x2/male.n2
+p2
+
+#Part 1
+prop.test(x=c(female.x1,male.x2), n=c(female.n1,male.n2))
+
+#Part 2
+# H₀: p1 = p2
+# Hₐ: p1 ≠ p2
+
+#Part 3
+#The p-value is 0.6877.
+
+#Part 4
+#Since the p-value is larger than 0.05, then we fail to reject the hypothesis, and conclude that there is not sufficient evidence to support that the proportion of females who own a bike is different from the proportion of males who own a bike. 
+
+
+#C: Chi-Square Test for Independence
+
+#Part 1
+bike.matrix=matrix(data=c(12,18,15,15,10,10,20,10), nrow=4, byrow=TRUE,
+            dimnames = list(
+              class_standing=c("freshman","sophomore","junior","senior"), 
+              owns_bike= c("yes", "no")
+            ))
+bike.matrix
+
+#Part 2
+chisq.test(bike.matrix)
+
+#Part 3
+# H₀: Class standing and bike ownership are independent.
+# Hₐ: Class standing and bike ownership are dependent. 
+
+#Part 4
+#The p-value is 0.222.
+
+#Part 5
+#Since the p-value is larger than 0.05, then we fail to reject the nully hypothesis, and conclude that class standing and bike ownership are independent.
+```
+#Problem 4: SQL Queries
+```{r}
+data(flights)
+head(flights)
+
+#Question 1
+sqldf("
+      SELECT year, month,day, carrier,arr_delay
+      FROM flights
+      ")
+
+#Question 2
+sqldf("
+      SELECT *
+      FROM flights
+      WHERE arr_delay >= 120
+      ")
+
+#Question 3
+sqldf("
+      SELECT *
+      FROM flights
+      WHERE dest IN ('IAH','HOU')
+      AND month IN (6,7,8)
+      ")
+
+#Question 4
+sqldf("
+      SELECT carrier,
+      AVG(arr_delay) AS avg_arr_delay
+      FROM flights
+      GROUP BY carrier
+      ORDER BY avg_arr_delay DESC
+      ")
+
+#Question 5 
+sqldf("
+      SELECT tailnum, 
+      distance,
+      air_time,
+      distance/ air_time * 60 AS speed
+      FROM flights
+      ")
