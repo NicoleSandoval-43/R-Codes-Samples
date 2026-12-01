@@ -1,0 +1,91 @@
+#Assignment 4
+```{r}
+library(tidyverse)
+library(tidytext)
+```
+
+#Problem 1
+```{r}
+#Question 1 
+prompts = read.csv("/Users/nicolesandoval/Desktop/prompts.csv")
+glimpse(prompts)
+print(head(prompts))
+#There are a total of 153 prompts in the data set. 
+
+#Question 2
+prompts_df= tibble(id= 1:nrow(prompts),text=prompts$prompt) 
+
+prompts_df
+  
+#Question 3
+prompts_df= prompts_df %>% 
+  unnest_tokens(word,text)
+
+prompts_df
+
+#Question 4
+data(stop_words)
+
+prompts_df= prompts_df %>%
+  anti_join(stop_words, by="word")
+
+prompts_df
+
+#Question 5
+prompts_df %>%
+  count(word, sort=TRUE) %>%
+  slice_max(n,n=10) %>%
+  mutate(word=reorder(word,n)) %>%
+  ggplot(aes(x=n, y=word)) +
+  geom_col() +
+  labs(
+    x="Count",
+    y=NULL,
+    title="Top 10 Most Frequent Words"
+  )
+
+#Question 6
+#Based on my bar plot, the most frequent words are action words that demand a service. For example, act, request, and provide are all action words (verbs) that ask ChatGPT to do something.
+
+#Question 7
+library(wordcloud)
+library(RColorBrewer)
+
+set.seed(8344)
+prompts_df %>%
+  count(word, sort=TRUE) %>%
+  slice_max(n,n=25) %>%
+  with(wordcloud(word,n, max.words=25,
+            random.order = FALSE,
+            colors=brewer.pal(8,"Dark2")))
+  
+#Question 8
+prompts_df_idf= prompts_df%>%
+  count(id,word,sort=TRUE)%>%
+  bind_tf_idf(word,id,n)
+
+prompts_df_idf %>% 
+  slice_max(tf_idf, n=10)%>%
+  mutate(word=reorder(word,tf_idf)) %>%
+  ggplot(aes(x=tf_idf,y=word)) +
+  geom_col() + 
+  labs(
+  x="tf-idf",
+    y=NULL,
+    title="Top 10 tf-idf Words"
+  )
+
+#Question 9
+#In contrast from my top 10 words, the top tf-idf words are a mixture of verbs and nouns rather than just verbs. For example, the inclusion of words such as "character" and "emojis" are words that are not in the top 10 most frequent words. 
+
+#Question 10
+prompts %>%
+  filter(str_detect(prompt,"\\bcharacter\\b")) %>%
+  slice(1) %>%
+  pull(prompt)
+
+prompts %>%
+  filter(str_detect(prompt,"\\bDAN\\b")) %>%
+  slice(1) %>%
+  pull(prompt)
+
