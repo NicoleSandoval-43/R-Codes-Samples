@@ -1,0 +1,291 @@
+library(tidyverse)
+library(skimr)
+library(moderndive)
+library(car)
+```
+
+#Problem 1, Part A: EDA
+```{r}
+#part 1
+medical_insurance <- read.csv("/Users/nicolesandoval/Desktop/medical_insurance.csv")
+
+head(medical_insurance)
+glimpse(medical_insurance)
+
+#In all, there are a total of 1,338 observations and 8 variables. The variables are age, gender, bmi, children, discount eligibity, region, expenses, and prenium. 
+
+
+#part 2
+medical_insurance_sub <- medical_insurance %>%
+  select(expenses, bmi,gender)
+
+head(medical_insurance_sub)
+
+#part 3
+medical_insurance_sub %>%
+  skim_without_charts()
+
+#part 4
+
+#histogram for expenses
+ggplot(data= medical_insurance_sub,
+       aes(x=expenses)) +
+  geom_histogram(color="white", fill="steel blue") +
+  labs(
+    title= "Distribution of Expenses",
+    x="Expenses",
+    y= "Count"
+  )
+
+#histogram for bmi
+ggplot(data= medical_insurance_sub,
+       aes(x=bmi)) +
+  geom_histogram(color="white", fill="black") +
+  labs(
+    title= "Distribution of BMI",
+    x="BMI",
+    y= "Count"
+  )
+
+#bar graph for gender
+ggplot(data=medical_insurance_sub,
+       aes(x=gender, fill=gender)) +
+  geom_bar() +
+  labs(
+    title="Gender Frequency" ,
+      x= "Gender",
+    y= "Count"
+  ) +
+  theme(legend.position = "none") 
+
+
+#part 5
+medical_insurance_sub %>%
+  summarize(correlate=cor(bmi,expenses))
+
+#The correlation coefficient of 0.1985763	which suggests a weak positive linear relationship between bmi and expenses. 
+
+#part 6 
+ggplot(data=medical_insurance_sub,
+       aes(x=expenses, y= bmi, color=gender)) +
+  geom_point() +
+  geom_parallel_slopes(se=F) +
+  labs(
+    title ="Expenses by BMI",
+    color= "Gender",
+    x="Expenses",
+    y= "BMI"
+  )
+
+
+#part 7
+ggplot(data=medical_insurance_sub,
+       aes(x=expenses, y= bmi, color=gender)) +
+  geom_point() +
+  geom_smooth(method="lm", se=F) +
+  labs(
+    title="Expenses by BMI",
+    color= "Gender",
+    x="Expenses",
+    y= "BMI"
+  )
+
+#part 8 
+#Both scatterplots show a positive linear relationship between bmi and expenses. As expenses increase, bmi also increases. Furthermore, both scatterplots model a larger intercept for males. In contrast, however, the model created through geom_smooth() attributes a steeper slope to males. The model created through geom_parallel_slopes() attributes the same slope to males and females. 
+```
+#Problem 1, Part B: Parallel Slopes Model 
+
+```{r}
+#part 1
+#regression model & regression table 
+parallel_slopes_expenses = lm(expenses ~ bmi + gender, data=medical_insurance_sub)
+get_regression_table(parallel_slopes_expenses)
+
+#part 2
+
+# 724.824 is the intercept for females. It represents their estimated expenses when bmi is 0.
+
+# 389.890 is the common slope across males and females. For a one unit increases in bmi, the expected average expenses increases by 389.890 units.
+
+# 1166.687 is the difference in intercepts between males and females. Males have expenses 1166.687 units higher than females of their same bmi. 
+
+#part 3
+#fitted model for females
+#expenses-hat = 724.824 + 389.890*bmi
+
+#fitted model for males
+#expenses-hat= 1891.511 + 389.890 *bmi
+```
+
+
+
+#Problem 1, Part C: Interaction Models
+```{r}
+#part 1
+interact_model_expenses= lm(expenses~bmi*gender, data=medical_insurance_sub)
+get_regression_table(interact_model_expenses)
+
+#part 2
+
+#The 3527.378 is the intercept for females. It is the predicted expenses for females when bmi is 0. 
+
+# The 297.639 is the slope for bmi among females. For every one-unit increase in bmi, the expected average for expenses increases by $297.639. 
+
+# The -4346.592 is the difference in intercept between males and females. Males have intercepts that are 4346.52 units lower than females. 
+
+#The 179.848 is the difference in slopes between males and females. The relationship between bmi and expenses changes by 179.898 units for every additional unit of bmi for males compared to females. 
+
+
+#part 3
+
+#fitted model for females
+#expenses-hat = 3527.378 +297.639 *bmi
+
+#fitted model for males 
+#expenses-hat= -819.214 + 477.487*bmi
+```
+
+#Problem 1, Part D: Compare Models 
+```{r}
+#part 1
+anova(parallel_slopes_expenses,interact_model_expenses)
+
+#part 2
+#The null hypothesis, H_0, is that there is no interaction between groups and as such, their slopes do not change. In this case, the parallel slopes model is preferred. 
+
+#The alternative hypothesis states that there is an interaction across groups, and as such, each group has a different slope. In this case, the interactive model is preferred. 
+
+#part 3
+#At a 5% level of significance, we fail to reject the null hypothesis. As such, it can be concluded that there is no interaction between groups and the parallel slopes model is preferred to the interactive model. 
+```
+
+#Problem 2, Part A: EDA
+```{r}
+library(gridExtra)
+#part 1
+auto_imports <- read_csv("/Users/nicolesandoval/Desktop/auto_imports.csv")
+head(auto_imports)
+glimpse(auto_imports)
+#There are a total of 205 observations and 26 variables. 
+
+#part 2
+auto_imports <-auto_imports %>% 
+  rename("engine_size"="engine-size")
+
+#part 3
+auto_imports_sub <- auto_imports %>%
+  select(price, horsepower, engine_size)
+
+head(auto_imports_sub)
+
+#part 4
+auto_imports_sub %>%
+  skim_without_charts()
+
+#There are 4 missing observations for price, and 2 missing observations for horsepower. In all, there are 6 observations missing. 
+
+#part 5
+#histogram for price
+ggplot(data= auto_imports_sub,
+       aes(x=price)) +
+  geom_histogram(color="white", fill="steel blue") +
+  labs(
+    title= "Distribution of Prices",
+    x="Price",
+    y= "Count"
+  )
+
+#histogram for horsepower
+ggplot(data= auto_imports_sub,
+       aes(x=horsepower)) +
+  geom_histogram(color="white", fill="blue") +
+  labs(
+    title= "Distribution of Horsepower",
+    x="Horsepower",
+    y= "Count"
+  )
+
+#histogram for engine size
+ggplot(data=auto_imports_sub,
+       aes(x=engine_size)) +
+  geom_histogram(color="white", fill="black", bins=18) +
+  labs(
+    title= "Distribution of Engine Size",
+    x="Engine Size",
+    y= "Count"
+  )
+
+#part 6
+library(ggcorrplot)
+
+correlation_matrix<- auto_imports_sub %>%
+  select(where(is.numeric)) %>%
+           cor(use="pairwise.complete.obs")
+
+ggcorrplot(correlation_matrix, lab=T,type= "upper",lab_size=3, title="Correlation Matrix")
+
+#Engine size and price have the highest correlation. 
+
+#part 7
+visualization1 <- ggplot(data=auto_imports_sub,
+                         aes(x=price, y=horsepower))+
+  geom_point() +
+  geom_smooth(method="lm", se=F) +
+  labs(
+    title= "Price and Horsepower",
+    x= "Price",
+    y= "Horsepower"
+  )
+  
+visualization2 <- ggplot(data=auto_imports_sub,
+                        aes(x=price, engine_size))+
+  geom_point() +
+  geom_smooth(method="lm", se=F) +
+  labs(
+    title= "Price and Engine Size",
+    x= "Price",
+    y="Engine Size"
+  )
+
+grid.arrange(visualization1, visualization2, nrow=1)
+```
+
+#Problem 2, Part B: Multiple Linear Regression 
+```{r}
+#part 1
+#fit the regression model
+price_model = lm(price ~ horsepower + engine_size, data= auto_imports_sub)
+get_regression_table(price_model)
+
+#part 2
+#The fitted regression equation 
+
+#price-hat= -8510.465 + 60.209(horsepower) +122.441 (engine size)
+
+#part 3
+#The intercept -8510.465 is the estimated price when horsepower and engine size are 0.
+
+#As horsepower increases by one unit, the estimated mean price increases by $60.209.
+
+#As engine size increases by one unit, the estimated mean price increases by $122.441.
+
+#part 4
+summary(price_model) 
+# Both horsepower and engine size are significant due to their small p-value.
+
+#part 5
+vif(price_model)
+# Since the VIF is less than 5, there may be a slight, but not a major, concern for multicollinearity. As such, the coefficients are still reasonably realiable.
+
+#part 6
+simple_price_model = lm(price~ engine_size, data=auto_imports_sub)
+get_regression_table(simple_price_model)
+
+#part 7 
+# Adjusted R-squared for MLR
+summary(price_model)$adj.r.squared
+
+# Adjusted R-squared for SLR
+summary(simple_price_model)$adj.r.squared
+
+#The multiple linear regression appears to be better for predicting price because its adjusted R^2 is larger than the adjusted R^2 for the simple linear regression.
